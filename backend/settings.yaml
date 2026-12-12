@@ -1,0 +1,111 @@
+# ============================================================================
+# Configuracion central del sistema (SENTINEL-URL / deteccion de phishing)
+# Todos los valores que antes estaban fijos en el codigo viven aqui.
+# Las expresiones regulares van entre comillas simples para conservar \b.
+# Para cambiar el archivo sin tocar codigo: editar este YAML y reiniciar.
+# Ruta alternativa: variable de entorno PHISHING_SETTINGS=C:\ruta\otro.yaml
+# ============================================================================
+
+paths:
+  dataset: data_and_results/PhiUSIIL_Phishing_Legtimate_URL_Dataset.csv   # relativa a la raiz del proyecto
+  results: data_and_results
+  captures: data_and_results/captures
+  models: trained_models
+  figures: visualizations
+  documentation: documentation
+  frontend: frontend
+
+split:            # particion del entrenamiento (debe sumar 1.0)
+  random_state: 42
+  train_ratio: 0.70
+  val_ratio: 0.15
+  test_ratio: 0.15
+  target_column: label
+
+models:
+  files:                          # nombres de los artefactos dentro de paths.models
+    xgboost: phishing_model_hibrido.pkl
+    stacking: phishing_model_stacking.pkl
+    scaler: scaler_hibrido.pkl
+    metadata: metadata_hibrido.pkl
+  logistic_regression:
+    max_iter: 1000
+  random_forest:
+    n_estimators: 100
+    max_depth: 15
+  xgboost:
+    n_estimators: 100
+    max_depth: 6
+    learning_rate: 0.1
+    eval_metric: logloss
+  stacking:
+    cv: 5
+    meta_max_iter: 1000
+
+decision:         # reglas de salida del sistema
+  phishing_threshold: 0.5          # probabilidad a partir de la cual se marca phishing
+  threat_levels:
+    critical_above: 0.8
+    high_above: 0.5
+  labels:
+    phishing: PHISHING_ATTACK
+    legitimate: LEGITIMATE_WEBSITE
+    indeterminate: INDETERMINATE_SIN_HTML   # cuando no hay HTML (HTTP distinto de 200)
+
+api:
+  host: 127.0.0.1
+  port: 8000
+  cors_origins: ["*"]
+  title: "UNMSM Phishing Detection SOC Platform"
+  version: "5.0.0"
+  description: "Plataforma de Inferencia Autónomo 100% Machine Learning (UNMSM M.Tech Ciberseguridad). Cero Listas Negras / Cero Diccionarios Manuales."
+  default_sample_count: 10
+
+extractor:        # extraccion en vivo de la URL
+  http_timeout_s: 8
+  verify_tls: true                 # true = valida el certificado TLS (igual que el recolector de capturas)
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+  accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8"
+  accept_language: "es-ES,es;q=0.9,en;q=0.8"
+  tld_default_prob: 0.0520         # TLD no visto en el artefacto aprendido
+  url_char_prob: 0.0606            # PENDIENTE: debe recalcularse solo con train
+  similarity_threshold_pct: 40.0   # similitud subdominio/dominio
+  short_subdomain_max_len: 3       # subdominios de hasta 3 caracteres se consideran normales
+  letter_ratio_cap: 0.55           # tope de la proporcion de letras en el dominio
+  min_title_token_len: 3           # longitud minima de token del dominio para comparar con el titulo
+  ignored_title_tokens: ["www"]
+  whois:
+    enabled: true
+    primary_domain_months: 6       # antiguedad minima para HasPrimaryDomain
+  terms:
+    popup: ["window.open", "alert("]
+    social: ["facebook", "twitter", "instagram", "linkedin", "youtube", "tiktok", "social"]
+    copyright: ["copyright", "©", "all rights reserved", "derechos reservados", "sponsored by"]
+    empty_hrefs: ["", "#", "javascript:void(0)", "javascript:;"]
+    bank_regex: '\b(banca|bank|banco|signin|login-form|iniciar-sesion)\b'
+    pay_regex: '\b(credit-card|tarjeta|pasarela|checkout-pay|payment-gateway|pago-tarjeta)\b'
+    crypto_regex: '\b(crypto|bitcoin|seed-phrase|wallet-connect)\b'
+    login_field_regex: '\b(pass|password|user|account|token|credit|card|login)\b'
+
+capture:          # recolector de paginas (experiments/capture_pages.py)
+  timeout_s: 10
+  delay_s: 1.0
+  max_html_bytes: 2000000
+  verify_tls: true
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+  accept_language: "es-ES,es;q=0.9,en;q=0.8"
+
+experiments:      # muestreo y reglas de las capturas
+  seed: 42
+  cv_folds: 5                      # validacion agrupada por dominio (feasibility_captures.py)
+  tranco_top_n: 10000
+  legit_sample_size: 150
+  phishing_sample_size: 300
+  login_paths: ["/login", "/signin", "/iniciar-sesion"]
+  skip_extensions: [".jpg", ".jpeg", ".png", ".gif", ".svg", ".webp", ".css", ".js", ".ico", ".pdf", ".zip", ".xml", ".json", ".mp4", ".woff", ".woff2", ".ttf"]
+
+feature_groups:   # clasificacion de variables por capa (src/data_loader.py)
+  url_keywords: ["url", "domainlength", "subdomain", "obfuscation", "obfuscated", "letter", "degit", "digit", "char", "hyphen", "underscore", "equal", "qmark", "ampersand", "special", "similarity", "tld", "continuation", "alexa"]
+  html_keywords: ["lineofcode", "linelength", "title", "favicon", "robots", "responsive", "redirect", "description", "popup", "externalref", "selfref", "socialnet", "submitbutton", "hiddenfields", "passwordfield", "bank", "pay", "crypto", "copyright", "css", "js", "iframe"]
+  whois_keywords: ["domainage", "age", "registrant", "registrar", "expiry", "created", "updated", "dns", "nameserver", "whois", "ssl", "https"]
+  ignore_columns: ["FILENAME", "URL", "Domain", "TLD", "Title", "index", "Unnamed: 0", "URLSimilarityIndex", "LineOfCode", "NoOfExternalRef", "NoOfImage", "NoOfCSS", "NoOfJS", "NoOfSelfRef"]

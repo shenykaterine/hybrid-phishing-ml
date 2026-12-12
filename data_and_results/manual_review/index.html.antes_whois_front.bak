@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Detección de sitios de phishing con un modelo híbrido de aprendizaje automático sobre características de URL y HTML.">
+    <title>PhishGuard · Detección híbrida de phishing</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <img src="/logo_unmsm.png" alt="UNMSM">
+                <div>
+                    <h1>Universidad Nacional Mayor de San Marcos</h1>
+                    <p>Facultad de Ingeniería de Sistemas e Informática · Maestría en Ciberseguridad</p>
+                </div>
+            </div>
+            <span class="product-tag">PHISH-SOC</span>
+        </div>
+    </header>
+
+    <main class="wrap stack">
+        <section class="card hero">
+            <h2>Analizar una URL</h2>
+            <p>El modelo extrae características de la URL y del contenido HTML de la página, y estima la probabilidad de phishing. No consulta listas negras.</p>
+            <form id="scanForm" class="search" autocomplete="off">
+                <input id="targetUrl" type="text" inputmode="url" spellcheck="false"
+                       placeholder="https://ejemplo.com" aria-label="URL a analizar">
+                <button id="btnScan" class="btn" type="submit">Analizar</button>
+            </form>
+            <div class="hint">Acepta direcciones con o sin https://. Las redirecciones se siguen hasta el destino final.</div>
+            <div id="formError" class="error" role="alert"></div>
+        </section>
+
+        <section id="resultSection" hidden class="stack">
+            <div id="verdict" class="verdict warn" role="status" aria-live="polite">
+                <div class="verdict-icon" id="verdictIcon">?</div>
+                <div class="verdict-text">
+                    <h3 id="verdictTitle">--</h3>
+                    <p id="verdictSub">--</p>
+                </div>
+                <div class="verdict-meta">
+                    <div id="verdictLatency">--</div>
+                    <div id="verdictTime">--</div>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <aside class="card gauge">
+                    <div class="section-title">Probabilidad de phishing</div>
+                    <svg viewBox="0 0 200 110" aria-hidden="true">
+                        <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#e2e8f0" stroke-width="16" stroke-linecap="round"/>
+                        <path id="gaugeFill" d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#94a3b8" stroke-width="16" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2"/>
+                    </svg>
+                    <div class="gauge-value"><span id="gaugeValue">--</span><small>%</small></div>
+                    <div class="gauge-label">Umbral de decisión: 50%</div>
+                    <div class="probs">
+                        <div class="prob"><span>Phishing</span><strong id="probPhishing">--</strong></div>
+                        <div class="prob"><span>Legítimo</span><strong id="probLegit">--</strong></div>
+                    </div>
+                </aside>
+
+                <section class="card">
+                    <nav class="tabs" role="tablist">
+                        <button class="tab" role="tab" aria-selected="true" data-tab="tabFindings">Hallazgos</button>
+                        <button class="tab" role="tab" aria-selected="false" data-tab="tabUrl">Características de URL</button>
+                        <button class="tab" role="tab" aria-selected="false" data-tab="tabHtml">Características de HTML</button>
+                        <button class="tab" role="tab" aria-selected="false" data-tab="tabRedirect">Redirección</button>
+                    </nav>
+
+                    <div id="tabFindings" class="pane active">
+                        <div class="section-title">Resumen del análisis</div>
+                        <ul id="findingsList" class="findings"></ul>
+                    </div>
+
+                    <div id="tabUrl" class="pane">
+                        <table>
+                            <thead><tr><th>Característica</th><th>Valor</th><th>Qué significa</th></tr></thead>
+                            <tbody id="urlRows"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="tabHtml" class="pane">
+                        <table>
+                            <thead><tr><th>Característica</th><th>Valor</th><th>Qué significa</th></tr></thead>
+                            <tbody id="htmlRows"></tbody>
+                        </table>
+                    </div>
+
+                    <div id="tabRedirect" class="pane">
+                        <table>
+                            <tbody id="redirectRows"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="section-title">Historial de esta sesión</div>
+            <div class="history-wrap">
+                <table class="history">
+                    <thead>
+                        <tr><th>Hora</th><th>URL</th><th>Veredicto</th><th>Prob. phishing</th><th>Latencia</th></tr>
+                    </thead>
+                    <tbody id="historyBody">
+                        <tr><td colspan="5" class="empty">Aún no hay análisis en esta sesión.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer>Universidad Nacional Mayor de San Marcos · Facultad de Ingeniería de Sistemas e Informática · 2026</footer>
+
+    <script src="/config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+REVISION MANUAL A CIEGAS (120 casos)
+
+Archivo a llenar: revision_manual.csv
+NO abras clave_NO_abrir_hasta_terminar.csv hasta terminar.
+
+Columnas:
+- id: numero del caso (no cambiar)
+- titulo, resumen_texto: lo que muestra la pagina (no abras la URL en tu navegador)
+- etiqueta_manual: escribe 1 (phishing), 0 (legitimo) o ? (no se puede decidir)
+- motivo: una frase corta (ej. "formulario de contrasena con marca de banco", "sitio de noticias", "contenido adulto sin intento de engano")
+
+Criterio de PHISHING (1), basta uno:
+- Pide credenciales, datos bancarios o tarjeta, y la marca o dominio no coinciden con quien dice ser.
+- Imita a una marca conocida (banco, correo, paqueteria, gobierno) con dominio que no le corresponde.
+- Pagina vacia, de error o de aparcamiento que pretende ser otra cosa.
+
+Criterio de LEGITIMO (0):
+- Sitio de una organizacion, medio, comercio o servicio conocido, sin intento de engano.
+- Contenido adulto, piratería o streaming SIN suplantar marcas: se marca 0, pero anota el motivo.
+
+Usa ? cuando el resumen no alcanza para decidir.
+
+Al terminar, avisame. Yo cruzo tus etiquetas con la clave y calculo el acuerdo.

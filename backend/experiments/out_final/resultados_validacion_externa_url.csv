@@ -1,0 +1,11 @@
+Variante,N,Accuracy,Precision,Recall,F1,ROC_AUC,TP,TN,FP,FN
+"XGBoost_URL_recalc (externo, todas las filas)",1156,0.5147058823529411,0.5175517551755175,0.9583333333333334,0.6721215663354764,0.20742056354916066,575.0,20.0,536.0,25.0
+XGBoost_URL_recalc | phish_openphish,300,0.95,,,,,,,,
+XGBoost_URL_recalc | phish_phishingdb,300,0.9666666666666667,,,,,,,,
+XGBoost_URL_recalc | legit_run1,190,0.10526315789473684,,,,,,,,
+XGBoost_URL_recalc | legit_expansion,366,0.0,,,,,,,,
+"Stacking_URL_recalc (externo, todas las filas)",1156,0.5224913494809689,0.5213903743315508,0.975,0.6794425087108014,0.2183513189448441,585.0,19.0,537.0,15.0
+Stacking_URL_recalc | phish_openphish,300,0.97,,,,,,,,
+Stacking_URL_recalc | phish_phishingdb,300,0.98,,,,,,,,
+Stacking_URL_recalc | legit_run1,190,0.1,,,,,,,,
+Stacking_URL_recalc | legit_expansion,366,0.0,,,,,,,,

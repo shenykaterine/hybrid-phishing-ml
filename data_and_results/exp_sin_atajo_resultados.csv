@@ -1,0 +1,9 @@
+modelo,prueba,n,acc,F1,recall_phish,acc_legit,AUC
+A_con_ruta,PhiUSIIL holdout,47159,0.9948,0.9939,0.9908,0.9978,0.997
+A_con_ruta,Mendeley_todas,149726,0.3663,0.5307,0.9786,0.0128,0.4911
+A_con_ruta,Mendeley_raiz,40704,0.6362,0.7692,0.9546,0.082,0.5483
+A_con_ruta,Capturas_todas,3049,0.6766,0.8054,0.9908,0.0232,0.4798
+A_con_ruta,Capturas_raiz,1739,0.433,0.5969,0.9746,0.0232,0.4822
+B_solo_raiz_sin_ruta,PhiUSIIL holdout,41669,0.994,0.9914,0.9873,0.9976,0.9966
+B_solo_raiz_sin_ruta,Mendeley_raiz,40704,0.6363,0.7693,0.9549,0.0817,0.551
+B_solo_raiz_sin_ruta,Capturas_raiz,1739,0.4336,0.5975,0.976,0.0232,0.4929

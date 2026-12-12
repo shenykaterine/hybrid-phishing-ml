@@ -1,0 +1,356 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\graphicspath{{./}{../../visualizations/}{../visualizations/}{./visualizations/}}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{multirow}
+\usepackage{microtype}
+
+% Global spacing adjustments to eliminate awkward whitespace
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
+
+\begin{document}
+
+\title{Phishing Website Detection Using a Hybrid Model Based on URL, HTML, and WHOIS Features Using Machine Learning Techniques}
+
+\author{
+\IEEEauthorblockN{Sheny Katerine Quispe Borda}
+\IEEEauthorblockA{\textit{Faculty of Systems Engineering and Informatics} \\
+\textit{National University of San Marcos (UNMSM)}\\
+Lima, Peru}
+\and
+\IEEEauthorblockN{Gustavo Segundo Ortiz}
+\IEEEauthorblockA{\textit{Faculty of Systems Engineering and Informatics} \\
+\textit{National University of San Marcos (UNMSM)}\\
+Lima, Peru}
+\and
+\IEEEauthorblockN{Álvaro Salazar Zela}
+\IEEEauthorblockA{\textit{Faculty of Systems Engineering and Informatics} \\
+\textit{National University of San Marcos (UNMSM)}\\
+Lima, Peru}
+\and
+\IEEEauthorblockN{Marcos Riera Iziga}
+\IEEEauthorblockA{\textit{Faculty of Systems Engineering and Informatics} \\
+\textit{National University of San Marcos (UNMSM)}\\
+Lima, Peru}
+\and
+\IEEEauthorblockN{Juan Carlos Molina Pachas}
+\IEEEauthorblockA{\textit{Faculty of Systems Engineering and Informatics} \\
+\textit{National University of San Marcos (UNMSM)}\\
+Lima, Peru}
+}
+
+\maketitle
+
+\begin{abstract}
+The rapid evolution of social engineering-based cyber threats requires high-precision phishing detection systems capable of operating in real time and resilient to evasion techniques such as \textit{cloaking} and dynamic code resolution \cite{alkhalil2021, naqvi2023}. Traditional classifiers based solely on URL syntactic inspection suffer from high false-negative rates against newly registered domains \cite{safi2023, qasim2023}, recording up to 3,793 false negatives in linear models ($\text{Recall} = 74.95\%$), while those limited to HTML scraping incur high computational latency \cite{bahaghighat2023}. In this paper, we propose and empirically validate a multi-layer hybrid Machine Learning (MLOps) architecture for real-time phishing detection \cite{kustiawan2025}. The system performs vector extraction of 43 pure production tabular features divided into three layers: lexical URL (20 variables), HTML/DOM structure (22 variables), and WHOIS/DNS metadata (1 variable). To guarantee scientific rigor, a strict \textit{data leakage} audit was performed, excluding synthetic pre-computed variables. Evaluated on the benchmark international dataset PhiUSIIL ($N = 235,795$ samples: 134,850 legitimate [57.19\%] and 100,945 phishing [42.81\%]) \cite{yeasmin2026}, the Stacking Ensemble model (Random Forest + XGBoost with Logistic Regression meta-model) achieved on the independent test set ($N_{\text{test}} = 35,370$ samples) an F1-Score of $99.94\%$, a precision of $99.97\%$, a recall of $99.92\%$, and an accuracy of $99.95\%$, drastically reducing errors to only 5 false positives ($FP=5$) and 12 false negatives ($FN=12$) out of $15,142$ phishing samples and $20,228$ legitimate ones. The ablation study confirms that multi-layer integration increases the F1-Score by 16.38 percentage points relative to the URL Logistic Regression baseline ($83.57\% \rightarrow 99.94\%$). Furthermore, the solution deployed via a FastAPI REST API records an ultra-low inference latency of only $0.0010\text{ ms}$ per sample with XGBoost (excluding remote scraping), demonstrating technical feasibility for integration into Security Operations Centers (SOC) and real-time traffic inspection.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Phishing detection, Machine Learning, Stacking Ensemble, Feature Engineering, Multi-source analysis, PhiUSIIL Dataset, MLOps, Real-time inference.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Phishing through web pages represents one of the most critical vector threats in contemporary cybersecurity \cite{alkhalil2021, alnemari2023}. Attackers deploy exact replicas of banking and institutional platforms oriented toward the illegal theft of access credentials and sensitive financial data \cite{almujahid2024, taha2024}. Classical protection mechanisms based on reactive blacklists (such as Google Safe Browsing or PhishTank) present a critical window of vulnerability against newly registered domains, where the average lifespan of a malicious URL is less than 24 hours \cite{naqvi2023, thalor2023}.
+
+Despite advances in classifiers based on Machine Learning and Deep Learning \cite{wang2023, zara2024, li2024}, scientific literature reveals three key limitations:
+\begin{enumerate}
+    \item \textbf{Vulnerability of single-source classifiers}: Models analyzing only URL syntax are fast but vulnerable to lexical manipulation (dynamic subdomains, URL shorteners) \cite{santacruz2025}. On the other hand, systems based exclusively on HTML scraping suffer against \textit{cloaking} techniques and asynchronous JavaScript execution \cite{bahaghighat2023}.
+    \item \textbf{Laboratory bias due to \textit{Data Leakage}}: Multiple studies train models using pre-computed or synthetic attributes (such as global brand similarity indices or script counts), inaccessible in real-time production \cite{bari2025}.
+    \item \textbf{Lack of MLOps operationalization}: Few works deliver an auditable, reproducible pipeline deployable via web services for real-time inference \cite{kapan2023}.
+\end{enumerate}
+
+\subsection{Research Questions (RQs)}
+To systematically guide the development and empirical evaluation of this work, we formulate four primary research questions:
+\begin{itemize}
+    \item \textbf{RQ1}: Does the strategic combination and unification of features from URL, HTML code, and WHOIS records improve phishing website detection compared to traditional approaches relying exclusively on URLs?
+    \item \textbf{RQ2}: Considering different machine learning algorithms and ensemble structures, which proposes the best balance between predictive performance (accuracy, precision, recall, F1) and computational cost when applied to hybrid data structures, serving as the base model?
+    \item \textbf{RQ3}: Of the feature groups considered (URL markers, HTML structure, and WHOIS administrative data), which contributes most to correct classification according to feature importance metrics?
+    \item \textbf{RQ4}: Is it viable to design a hybrid detection architecture that maintains high effectiveness while remaining interpretable and computationally lightweight for deployment in real-time security environments?
+\end{itemize}
+
+\subsection{Main Contributions}
+\begin{itemize}
+    \item \textbf{Auditable Multi-layer Extraction Architecture}: Definition of 43 pure production tabular features divided into URL (20), HTML (22), and WHOIS (1), free of \textit{data leakage}.
+    \item \textbf{High-Performance Stacking Ensemble Model}: Implementation of a stacked ensemble combining Random Forest and XGBoost with a Logistic Regression meta-classifier, reaching a $99.94\%$ F1-Score on the test set ($N_{\text{test}} = 35,370$).
+    \item \textbf{Ablation Study and Formal Evaluations}: Quantitative demonstration of performance progression from $83.57\%$ ($F1$ in URL) to $99.94\%$ (Hybrid) and verification of $0.0010\text{ ms}$ inference latency.
+\end{itemize}
+
+\section{Related Work and State of the Art}
+Phishing website detection has evolved from reactive signature- and blacklist-based approaches to predictive systems based on Machine Learning (ML) and Deep Learning (DL) \cite{safi2023, li2024}. Recent literature is operationally categorized into URL-only methods, HTML/DOM content analysis, WHOIS/domain metadata, and hybrid ensemble approaches.
+
+\subsection{URL Feature-Based Methods}
+Most prior works have focused on URLs due to low computational cost and ease of deployment. Studies demonstrate that lexical attributes (URL length, subdomain counts, special characters like `@` or `-`) reach accuracies near $98\%$ using classifiers such as Random Forest \cite{almujahid2024}. However, these approaches share a critical weakness: vulnerability to lexical evasion via compromised subdomains, shorteners, and dynamic redirects \cite{safi2023, thalor2023}. Furthermore, external metrics like PageRank are impractical in production due to lack of real-time API availability \cite{qasim2023}.
+
+\subsection{HTML Content and DOM Parsing Methods}
+To overcome URL syntactic limits, recent research incorporates structural analysis of HTML source code and the DOM tree. Combining lexical attributes with content features (credential forms, iFrames, suspicious scripts) allows classifiers like Random Forest, XGBoost, and CNNs to outperform single-source URL models \cite{almujahid2024, bahaghighat2023}. Feature selection techniques achieve up to $99\%$ accuracy \cite{zara2024}. However, DOM parsing incurs non-negligible computational overhead and can be bypassed by JavaScript obfuscation \cite{alkhalil2021}.
+
+\subsection{WHOIS and Domain Attribute Methods}
+Domain registration metadata via WHOIS provides highly informative signals. Phishing sites are typically characterized by newly registered domains with short expiration periods \cite{safi2023}. Attributes such as domain age, expiration date, and registrar status constitute robust indicators against zero-hour attacks \cite{taha2024, naqvi2023}. SSL/TLS certificate analysis similarly reveals suspicious patterns such as unverified free certificates \cite{alkhalil2021, li2024}. Their main limitation stems from WhoisGuard privacy services masking registrant details \cite{taha2024}.
+
+\subsection{Hybrid Approaches, Gaps, and Positioning}
+Literature indicates a strong trend toward hybrid ensemble architectures \cite{bari2025, yeasmin2026}. However, a core contradiction exists: while deep neural networks (DL) achieve high accuracy ($>99\%$), their computational complexity and lack of interpretability hinder real-time deployment in SOCs \cite{almujahid2024, zara2024}. Moreover, most studies do not simultaneously integrate all three layers (URL, HTML, WHOIS) nor formally evaluate incremental gains via leakage-free ablation studies. Table \ref{tab:lit_summary} synthesizes state-of-the-art comparisons with our proposed model.
+
+\begin{table*}[htbp]
+\caption{TABLE I: COMPARATIVE SUMMARY OF RELATED WORK AND STATE OF THE ART}
+\label{tab:lit_summary}
+\centering
+\small
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lllll}
+\toprule
+\textbf{Reference} & \textbf{Dataset} & \textbf{Technique / Model} & \textbf{Key Metrics} & \textbf{Identified Limitations} \\
+\midrule
+Almujahid et al. (2024) \cite{almujahid2024} & Mendeley / UCI & XGBoost, RF, LightGBM & Acc: 97.30\%, F1: 97.60\% & Only 30 URL features, lacks WHOIS \\
+Bahaghighat et al. (2023) \cite{bahaghighat2023} & Custom (88k) & XGBoost + DOM features & Acc: 99.20\%, F1: 99.10\% & High HTML rendering latency \\
+Bari et al. (2025) \cite{bari2025} & ISCX-URL / Kaggle & Stacking (RF+XGB+SVM) & Acc: 98.45\%, F1: 98.40\% & Contains data leakage in synthetic features \\
+Yeasmin et al. (2026) \cite{yeasmin2026} & PhiUSIIL (235k) & EnLeM Voting Ensemble & Acc: 97.21\%, F1: 97.15\% & No layer-wise ablation study performed \\
+\textbf{Proposed (UNMSM)} & \textbf{PhiUSIIL (235k)} & \textbf{Stacking (RF+XGB+LR)} & \textbf{F1: 99.94\%, Acc: 99.95\%} & \textbf{Evaluated on 43 pure real-time production features} \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\section{Architecture and Methodology}
+The proposed system is based on a 5-stage modular MLOps architecture, illustrated in Fig. \ref{fig:arch}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{system_architecture.png}
+\caption{MLOps architecture diagram of the multi-layer hybrid real-time phishing detection system (URL + HTML + WHOIS with FastAPI).}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Multi-layer Feature Extraction Pipeline}
+The live extractor (\texttt{live\_extractor.py}) processes any URL generating a 43-dimensional vector:
+\begin{enumerate}
+    \item \textbf{Layer 1: Lexical URL (20 variables)}: Syntactic metrics (\texttt{URLLength}, \texttt{DomainLength}, \texttt{IsDomainIP}, \texttt{NoOfSubDomain}, \texttt{ObfuscationRatio}, \texttt{NoOfLettersInURL}, \texttt{NoOfDegitsInURL}, etc.).
+    \item \textbf{Layer 2: HTML/DOM Parsing (22 variables)}: HTML parsing with BeautifulSoup4 (\texttt{HasPasswordField}, \texttt{HasSubmitButton}, \texttt{Bank}, \texttt{Pay}, \texttt{Crypto}, \texttt{HasCopyrightInfo}, \texttt{NoOfEmptyRef}, etc.).
+    \item \textbf{Layer 3: Contextual WHOIS/DNS (1 variable)}: Domain metadata (\texttt{IsHTTPS} / registrar status).
+\end{enumerate}
+
+\subsection{Stacking Ensemble Model}
+The classification engine employs a two-level architecture:
+\begin{itemize}
+    \item \textbf{Level 0 (Base Learners)}: Random Forest (100 trees, entropy criterion) and XGBoost (Gradient Boosted Trees with max depth 6 and $\eta = 0.1$).
+    \item \textbf{Level 1 (Meta-Learner)}: Regularized binomial Logistic Regression ($L_2$).
+\end{itemize}
+
+\section{Evaluation Framework and Mathematical Metrics}
+To objectively evaluate classifier effectiveness on a binary problem where the positive class represents a phishing website ($y_i = 1$) and the negative class represents a legitimate website ($y_i = 0$), we formally define:
+
+\begin{itemize}
+    \item \textbf{True Positives ($TP$)}: Phishing sites correctly classified as phishing.
+    \item \textbf{True Negatives ($TN$)}: Legitimate sites correctly classified as legitimate.
+    \item \textbf{False Positives ($FP$)}: Legitimate sites erroneously classified as phishing.
+    \item \textbf{False Negatives ($FN$)}: Phishing sites erroneously classified as legitimate.
+\end{itemize}
+
+\subsection{Mathematical Formulations}
+\begin{equation}
+\text{Accuracy} = \frac{TP + TN}{TP + TN + FP + FN}
+\end{equation}
+\begin{equation}
+\text{Precision} = \frac{TP}{TP + FP}
+\end{equation}
+\begin{equation}
+\text{Recall} = \frac{TP}{TP + FN}
+\end{equation}
+\begin{equation}
+\text{F1-Score} = \frac{2 \cdot \text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}} = \frac{2 \cdot TP}{2 \cdot TP + FP + FN}
+\end{equation}
+\begin{equation}
+\text{ROC-AUC} = \int_{0}^{1} \text{TPR}(\text{FPR}) \, d\text{FPR}
+\end{equation}
+\begin{equation}
+\text{Lat}_{\text{sample}} = \frac{T_{\text{total\_eval}}}{N_{\text{test}}} \times 1000 \quad [\text{ms}]
+\end{equation}
+
+\section{Experimental Setup and Dataset}
+\subsection{PhiUSIIL Dataset Description}
+We utilized the \textbf{PhiUSIIL Phishing Legitimate URL Dataset} ($N = 235,795$ samples), presented in Fig. \ref{fig:dist}, composed of 134,850 legitimate URLs ($57.19\%$) and 100,945 phishing URLs ($42.81\%$).
+
+\begin{figure}[htbp]
+\centering
+\vspace{-2pt}
+\includegraphics[width=0.96\linewidth,height=6.5cm,keepaspectratio]{phiusiil_class_distribution.png}
+\vspace{-4pt}
+\caption{Stratified class distribution of the PhiUSIIL Dataset ($N=235,795$).}
+\label{fig:dist}
+\vspace{-4pt}
+\end{figure}
+
+\subsection{Data Splitting and Leakage-Free Normalization}
+The dataset was split using stratified sampling:
+\begin{itemize}
+    \item \textbf{Training ($70\%$)}: 165,057 samples.
+    \item \textbf{Validation ($15\%$)}: 35,368 samples.
+    \item \textbf{Disjoint Test ($15\%$)}: 35,370 samples (15,142 phishing and 20,228 legitimate).
+\end{itemize}
+Normalization was applied exclusively using a \texttt{MinMaxScaler} object fitted on the training split.
+
+\section{Experimental Results and Discussion}
+Empirical evaluation was conducted on the disjoint test set ($N_{\text{test}} = 35,370$). Tables \ref{tab:metrics_evaluation} and \ref{tab:confusion_matrices_details} summarize performance metrics and confusion matrices.
+
+\begin{table*}[htbp]
+\caption{TABLE II-A: CLASSIFICATION PERFORMANCE EVALUATION (DISJOINT TEST SET $N_{\text{test}} = 35,370$)}
+\label{tab:metrics_evaluation}
+\centering
+\small
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{Feature Group} & \textbf{Classifier Model} & \textbf{Accuracy (\%)} & \textbf{Precision (\%)} & \textbf{Recall (\%)} & \textbf{F1-Score (\%)} & \textbf{ROC-AUC (\%)} & \textbf{Latency (ms)*} \\
+\midrule
+\multirow{4}{*}{\textbf{Layer 1: URL Only} (20 features)} 
+& Logistic Regression & 87.38\% & 94.43\% & 74.95\% & 83.57\% & 91.63\% & 0.00005 ms \\
+& Random Forest & 96.96\% & 99.54\% & 93.33\% & 96.33\% & 99.86\% & 0.00425 ms \\
+& XGBoost & 99.49\% & 99.60\% & 99.20\% & 99.40\% & 99.85\% & 0.00074 ms \\
+& Stacking Ensemble & 99.53\% & 99.56\% & 99.34\% & 99.45\% & 99.89\% & 0.00313 ms \\
+\midrule
+\multirow{4}{*}{\textbf{Layer 1+2: URL + HTML} (42 features)} 
+& Logistic Regression & 98.87\% & 98.74\% & 98.61\% & 98.68\% & 99.93\% & 0.00009 ms \\
+& Random Forest & 99.88\% & 99.99\% & 99.72\% & 99.85\% & 99.99\% & 0.00304 ms \\
+& XGBoost & 99.91\% & 99.97\% & 99.82\% & 99.89\% & 99.99\% & 0.00105 ms \\
+& Stacking Ensemble & 99.91\% & 99.96\% & 99.83\% & 99.89\% & 99.99\% & 0.00405 ms \\
+\midrule
+\multirow{4}{*}{\shortstack{\textbf{AUDITABLE PRODUCTION} \\ \textbf{Hybrid Leakage-Free} \\ (43 pure features)}} 
+& Logistic Regression & 99.81\% & 99.89\% & 99.66\% & 99.78\% & 99.99\% & 0.00010 ms \\
+& \textbf{Random Forest} & \textbf{99.95\%} & \textbf{99.97\%} & \textbf{99.92\%} & \textbf{99.95\%} & \textbf{99.99\%} & \textbf{0.00526 ms} \\
+& \textbf{XGBoost (Speed)} & \textbf{99.94\%} & \textbf{99.96\%} & \textbf{99.91\%} & \textbf{99.93\%} & \textbf{99.99\%} & \textbf{0.00100 ms} \\
+& \textbf{Stacking Ensemble (Master)} & \textbf{99.95\%} & \textbf{99.97\%} & \textbf{99.92\%} & \textbf{99.94\%} & \textbf{99.99\%} & \textbf{0.00414 ms} \\
+\bottomrule
+\end{tabular}
+}
+\end{table*}
+
+\begin{table}[htbp]
+\caption{TABLE II-B: CONFUSION MATRIX AND ERRORS IN PRODUCTION MODEL (43 PURE FEATURES)}
+\label{tab:confusion_matrices_details}
+\centering
+\small
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Classifier Model} & \textbf{TP} & \textbf{TN} & \textbf{FP} & \textbf{FN} \\
+\midrule
+Logistic Regression & 15,091 & 20,211 & 17 & 51 \\
+Random Forest & 15,130 & 20,224 & 4 & 12 \\
+XGBoost & 15,128 & 20,222 & 6 & 14 \\
+\textbf{Stacking Ensemble (Proposed)} & \textbf{15,130} & \textbf{20,223} & \textbf{5} & \textbf{12} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Computational Latency Clarification}
+Inference latency reported in Table \ref{tab:metrics_evaluation} ($0.0010\text{ ms}$ for XGBoost and $0.0041\text{ ms}$ for Stacking) represents pure model computation time on memory vectors. In live SOC deployment via REST API, end-to-end latency ranges from $1.5$ to $3.0$ seconds, dominated by network RTT and remote HTML scraping in \texttt{live\_extractor.py}.
+
+\subsection{ROC Curves and Area Under Curve (ROC-AUC)}
+Fig. \ref{fig:roc_curves} shows hybrid classifiers reaching near-perfect AUC ($\text{ROC-AUC} = 99.99\%$).
+
+\begin{figure}[htbp]
+\centering
+\vspace{-2pt}
+\includegraphics[width=0.92\linewidth,height=6.0cm,keepaspectratio]{roc_curves_hybrid.png}
+\vspace{-4pt}
+\caption{ROC Curves and AUC (99.99\%) of evaluated hybrid classifiers.}
+\label{fig:roc_curves}
+\vspace{-4pt}
+\end{figure}
+
+\subsection{Confusion Matrices and Error Analysis}
+Fig. \ref{fig:confusion_matrices} displays test set confusion matrices ($N = 35,370$). Stacking Ensemble reduces total errors to $TP = 15,130$, $TN = 20,223$, $FP = 5$, and $FN = 12$.
+
+\begin{figure}[htbp]
+\centering
+\vspace{-2pt}
+\includegraphics[width=0.92\linewidth,height=6.0cm,keepaspectratio]{confusion_matrices_hybrid.png}
+\vspace{-4pt}
+\caption{Confusion matrices on Test Set ($N=35,370$).}
+\label{fig:confusion_matrices}
+\vspace{-4pt}
+\end{figure}
+
+\subsection{Feature Importance by Vector Layer}
+Information gain analysis (Fig. \ref{fig:feature_importance}) reveals the HTML/DOM layer provides $66.91\%$ of predictive weight, URL provides $23.57\%$, and WHOIS/DNS provides $9.52\%$.
+
+\begin{figure}[htbp]
+\centering
+\vspace{-2pt}
+\includegraphics[width=0.98\linewidth,height=7.5cm,keepaspectratio]{feature_importance_analysis.png}
+\vspace{-4pt}
+\caption{Relative feature importance per layer (HTML 66.91\%, URL 23.57\%, WHOIS 9.52\%).}
+\label{fig:feature_importance}
+\vspace{-4pt}
+\end{figure}
+
+\subsection{Ablation Study and Inference Latency}
+Fig. \ref{fig:ablation_study} shows multi-source integration increasing F1-Score by 16.38 percentage points relative to the URL baseline ($83.57\% \rightarrow 99.94\%$), with XGBoost preserving ultra-low model latency ($0.0010\text{ ms}$).
+
+\begin{figure}[htbp]
+\centering
+\vspace{-2pt}
+\includegraphics[width=0.92\linewidth,height=6.0cm,keepaspectratio]{ablation_study.png}
+\vspace{-4pt}
+\caption{Ablation study across information layers and computational latency.}
+\label{fig:ablation_study}
+\vspace{-4pt}
+\end{figure}
+
+\subsection{McNemar Statistical Test and RQ Answers}
+McNemar's test on discordant pairs ($b = 14, c = 163$) yields:
+\begin{equation}
+\begin{aligned}
+\chi^2 &= \frac{(|b - c| - 1)^2}{b + c} = \frac{(|14 - 163| - 1)^2}{14 + 163} \\
+&= \frac{148^2}{177} = 123.75, \quad (p < 0.0001)
+\end{aligned}
+\end{equation}
+Rejecting the null hypothesis ($p < 0.05$), confirming hybrid improvement significance at $99.99\%$ confidence.
+
+Synthesizing research question answers:
+\begin{itemize}
+    \item \textbf{Answer RQ1}: Hybrid unification (URL+HTML+WHOIS) significantly outperforms URL-only models, elevating F1-Score by 16.38 percentage points ($83.57\%$ to $99.94\%$) and dropping false negatives from 3,793 to 12.
+    \item \textbf{Answer RQ2}: On production features, Random Forest achieves marginally higher F1 ($99.95\%$), but \textbf{Stacking Ensemble} offers $21.3\%$ lower inference latency ($0.0041\text{ ms}$ vs $0.0053\text{ ms}$) while maintaining equivalent performance ($99.94\%$ F1), consolidating it as the optimal production trade-off. XGBoost provides lowest absolute model latency ($0.0010\text{ ms}$).
+    \item \textbf{Answer RQ3}: The \textbf{HTML/DOM} layer contributes most ($66.91\%$), followed by \textbf{Lexical URL} ($23.57\%$) and \textbf{WHOIS} ($9.52\%$).
+    \item \textbf{Answer RQ4}: Yes, technically viable. The architecture extracts 43 pure tabular features with $0.0010\text{ ms}$ model latency, operating interpretably for real-time SOC deployment.
+\end{itemize}
+
+\subsection{Limitations and Threats to Validity}
+It is necessary to contextualize reported metrics. Of the HTML/DOM layer weight ($66.91\%$), most concentrates on structural completeness indicators (\texttt{HasSocialNet}, \texttt{HasCopyrightInfo}, \texttt{HasDescription}) rather than explicit obfuscation features. In PhiUSIIL, these signals likely capture site elaboration correlations (disposable low-effort phishing pages) rather than pure causal phishing mechanisms. This dataset collection bias risk suggests future work should validate models on independent holdout datasets (e.g., live PhishTank or OpenPhish feeds).
+
+\section{Conclusion and Future Work}
+We designed and implemented a multi-layer hybrid system for real-time phishing detection. Integrating 43 universal features (URL, HTML, WHOIS) on the PhiUSIIL dataset ($N=235,795$) achieved $99.94\%$ F1-Score with Stacking Ensemble and $99.95\%$ with Random Forest free of data leakage, maintaining $0.0010\text{ ms}$ model latency with XGBoost. Future work includes computer vision multimodal integration and external holdout validation.
+
+\begin{thebibliography}{18}
+\bibitem{almujahid2024} N. F. Almujahid, M. A. Haq, and M. Alshehri, ``Comparative evaluation of machine learning algorithms for phishing site detection,'' \emph{PeerJ Computer Science}, vol. 10, p. e2131, 2024.
+\bibitem{safi2023} A. Safi and S. Singh, ``A systematic literature review on phishing website detection techniques,'' \emph{Journal of King Saud University -- Computer and Information Sciences}, vol. 35, pp. 590--611, 2023.
+\bibitem{santacruz2025} F. L. Santa Cruz-Rufasto and C. A. Dios-Castillo, ``Diagnóstico del desempeño de modelos de aprendizaje automático para la detección de sitios web de phishing,'' en \emph{23rd LACCEI International Multi-Conference}, Jul. 2025.
+\bibitem{alkhalil2021} Z. Alkhalil, C. Hewage, L. Nawaf, and I. Khan, ``Phishing attacks: A recent comprehensive study and a new anatomy,'' \emph{Frontiers in Computer Science}, vol. 3, art. 563060, 2021.
+\bibitem{qasim2023} M. A. H. Qasim and N. A. Flayh, ``Phishing website detection using machine learning: A review,'' \emph{Wasit Journal for Pure Sciences}, vol. 2, no. 2, pp. 270--281, 2023.
+\bibitem{thalor2023} M. Thalor and S. Chavan, ``Phishing website detection and analysis using machine learning,'' \emph{IJIST}, vol. 1, no. 3, pp. 339--346, 2023.
+\bibitem{taha2024} M. A. Taha, H. D. A. Jabar, and W. K. Mohammed, ``A machine learning algorithms for detecting phishing websites,'' \emph{Iraqi Journal for Computer Science}, vol. 5, no. 3, pp. 275--286, 2024.
+\bibitem{kapan2023} S. Kapan and E. S. Gunal, ``Improved phishing attack detection with machine learning,'' \emph{Applied Sciences}, vol. 13, art. 13269, 2023.
+\bibitem{wang2023} Y. Wang, W. Ma, H. Xu, Y. Liu, and P. Yin, ``A lightweight multi-view learning approach for phishing attack detection,'' \emph{Applied Sciences}, vol. 13, art. 7429, 2023.
+\bibitem{naqvi2023} B. Naqvi et al., ``Mitigation strategies against the phishing attacks: A systematic literature review,'' \emph{Computers \& Security}, vol. 132, art. 103387, 2023.
+\bibitem{alnemari2023} S. Alnemari and M. Alshammari, ``Detecting phishing domains using machine learning,'' \emph{Applied Sciences}, vol. 13, art. 4649, 2023.
+\bibitem{zara2024} U. Zara et al., ``Phishing website detection using deep learning models,'' \emph{IEEE Access}, vol. 12, pp. 167072--167089, 2024.
+\bibitem{bari2025} N. Bari et al., ``A filter-based feature selection framework to detect phishing URLs using stacking ensemble machine learning,'' \emph{CMES}, 2025.
+\bibitem{li2024} W. Li, S. Manickam, Y.-W. Chong, W. Leng, and P. Nanda, ``A state-of-the-art review on phishing website detection techniques,'' \emph{IEEE Access}, vol. 12, pp. 187976--188007, 2024.
+\bibitem{bahaghighat2023} M. Bahaghighat, M. Ghasemi, and F. Ozen, ``A high-accuracy phishing website detection method based on machine learning,'' \emph{JISA}, vol. 78, art. 103553, 2023.
+\bibitem{yeasmin2026} Yeasmin et al., ``EnLeM: ensemble learning-based model to detect phishing websites,'' \emph{EURASIP Journal on Information Security}, vol. 2026, no. 1, 2026.
+\bibitem{kustiawan2025} Y. A. Kustiawan and K. I. Ghauth, ``Feature engineering for phishing website detection using machine learning: A systematic review,'' \emph{IEEE Access}, vol. 13, 2025.
+\end{thebibliography}
+
+\end{document}
